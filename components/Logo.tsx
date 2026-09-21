@@ -3,11 +3,12 @@ import React from "react";
 interface LogoProps {
   className?: string;
   fill?: string;
+  size?: number;
 }
 
 export default function Logo({
   className = "w-8 h-8",
-  fill = "#ff2056",
+  fill = "#2F8CFF",
 }: LogoProps) {
   return (
     <svg

@@ -6,7 +6,11 @@ import {
   AlertTriangle,
   ArrowRight,
   ShieldAlert,
+  Copy,
+  Check,
+  Download,
 } from "lucide-react";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { SHARE_STATUS, ShareStatusType } from "@/lib/constants/statusCodes";
 
 interface SharedNote {
@@ -28,6 +32,28 @@ export default function ShareAccessPage({
 
   const [password, setPassword] = useState("");
   const [unlocking, setUnlocking] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copyContent = () => {
+    if (!note?.content) return;
+    navigator.clipboard.writeText(note.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const downloadAsMd = () => {
+    if (!note) return;
+    const filename = `${note.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "secret-note"}.md`;
+    const blob = new Blob([note.content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const checkShareAccess = async () => {
     try {
@@ -100,7 +126,7 @@ export default function ShareAccessPage({
 
         {status === SHARE_STATUS.PASSWORD_REQUIRED && (
           <div className="w-full max-w-md my-auto">
-            <div className="flex flex-col items-center text-center mb-8">
+            <div className="flex flex-col items-start text-left mb-8">
               <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                 Password Protected
               </h1>
@@ -140,7 +166,7 @@ export default function ShareAccessPage({
               </button>
             </form>
 
-            <div className="mt-8 text-center text-xs text-slate-500">
+            <div className="mt-8 text-left text-xs text-slate-500">
               Want to create secret notes?{" "}
               <Link
                 href="/"
@@ -181,17 +207,54 @@ export default function ShareAccessPage({
 
         {status === SHARE_STATUS.SUCCESS && note && (
           <div className="w-full max-w-4xl self-start pt-4">
-            <div className="mb-6 pb-6 border-b border-zinc-100">
-              <h1 className="text-2xl md:text-3xl font-medium text-zinc-800 tracking-tight">
-                {note.title}
-              </h1>
-              <p className="text-xs text-zinc-500 tracking-tight mt-1.5">
-                Shared on {new Date(note.createdAt).toLocaleDateString()}
-              </p>
+            <div className="mb-6 pb-6 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl md:text-3xl font-medium text-zinc-800 tracking-tight">
+                  {note.title}
+                </h1>
+                <p className="text-xs text-zinc-500 tracking-tight mt-1.5 flex items-center gap-2">
+                  <span>Shared on {new Date(note.createdAt).toLocaleDateString()}</span>
+                  <span>•</span>
+                  <span className="text-emerald-600 font-medium">Decrypted & Verified</span>
+                </p>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={copyContent}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-zinc-700 text-xs font-medium rounded-xl border border-zinc-200 transition-all shadow-2xs cursor-pointer"
+                  title="Copy note content"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span className="text-emerald-600 font-semibold">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={downloadAsMd}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#2F8CFF] text-xs font-medium rounded-xl border border-blue-200 transition-all cursor-pointer"
+                  title="Download as .md file"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>.md</span>
+                </button>
+              </div>
             </div>
 
-            <div className="w-full bg-slate-50/50 border border-zinc-200 rounded-2xl p-6 font-mono text-xs md:text-sm text-zinc-800 whitespace-pre-wrap leading-relaxed">
-              {note.content}
+            {/* Rendered Markdown Document */}
+            <div className="w-full bg-white border border-zinc-200/90 rounded-2xl p-6 md:p-8 shadow-xs">
+              <MarkdownRenderer content={note.content} />
             </div>
           </div>
         )}

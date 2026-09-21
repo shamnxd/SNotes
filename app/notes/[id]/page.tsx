@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Link2,
 } from "lucide-react";
+import MarkdownEditor from "@/components/MarkdownEditor";
 
 interface NoteShare {
   id: string;
@@ -109,48 +110,42 @@ export default function NoteDetailPage({
     setError("");
 
     try {
+      // 1. Save note title & content
       const res = await fetch(`/api/notes/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, content }),
       });
       const json = await res.json();
-      if (res.ok && json.success !== false) {
-        setStatusMsg(json.message || "Note updated successfully.");
-        fetchNote();
-      } else {
-        setError(json.message || "Failed to update note.");
+      if (!res.ok || json.success === false) {
+        throw new Error(json.message || "Failed to update note.");
       }
-    } catch (err) {
-      setError("An error occurred while saving.");
+
+      // 2. Also save share settings
+      if (note?.share || isPasswordProtected || isOneTime || expiresAt || sharePassword) {
+        const shareRes = await fetch(`/api/notes/${id}/share`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            isPasswordProtected,
+            password: sharePassword,
+            isOneTime,
+            expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+          }),
+        });
+        const shareJson = await shareRes.json();
+        if (!shareRes.ok || shareJson.success === false) {
+          throw new Error(shareJson.message || "Failed to update share settings.");
+        }
+      }
+
+      setStatusMsg("Note and settings updated successfully.");
+      setSharePassword("");
+      fetchNote();
+    } catch (err: any) {
+      setError(err.message || "An error occurred while saving.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleGenerateShare = async () => {
-    setStatusMsg("");
-    setError("");
-    try {
-      const res = await fetch(`/api/notes/${id}/share`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isPasswordProtected,
-          password: sharePassword,
-          isOneTime,
-          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-        }),
-      });
-      const json = await res.json();
-      if (res.ok && json.success !== false) {
-        setStatusMsg(json.message || "Share link generated/updated successfully.");
-        fetchNote();
-      } else {
-        setError(json.message || "Failed to generate share link.");
-      }
-    } catch (err) {
-      setError("An error occurred.");
     }
   };
 
@@ -253,14 +248,14 @@ export default function NoteDetailPage({
           </div>
         )}
 
-        {/* 2-Column Sidebar Layout — same as Create Note */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* 2-Column Sidebar Layout with noValidate form */}
+        <form
+          noValidate
+          onSubmit={handleUpdate}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+        >
           {/* Main Editor Section (Left — Span 8) */}
-          <form
-            noValidate
-            onSubmit={handleUpdate}
-            className="lg:col-span-8 space-y-6"
-          >
+          <div className="lg:col-span-8 space-y-6">
             <div>
               <label className="block text-xs font-medium text-zinc-600 uppercase tracking-wider mb-2">
                 Note Title
@@ -282,45 +277,18 @@ export default function NoteDetailPage({
 
             <div>
               <label className="block text-xs font-medium text-zinc-600 uppercase tracking-wider mb-2">
-                Encrypted Content
+                Secret Note Content (Markdown Supported)
               </label>
-              <textarea
-                required
-                rows={14}
+              <MarkdownEditor
                 value={content}
                 readOnly={isLocked}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Type or paste your sensitive note, secret text, or code snippet here..."
-                className={`w-full p-4 border rounded-2xl text-xs font-mono text-zinc-800 placeholder-zinc-400 outline-none transition-all leading-relaxed ${
-                  isLocked
-                    ? "bg-zinc-50 border-zinc-100 text-zinc-500 cursor-not-allowed"
-                    : "bg-slate-50/50 border-zinc-200 focus:border-[#2F8CFF] focus:bg-white focus:ring-1 focus:ring-[#2F8CFF]"
-                }`}
+                onChange={(val) => setContent(val)}
+                placeholder="Type or paste your sensitive note, secret text, or markdown code snippet here..."
               />
             </div>
+          </div>
 
-            {!isLocked && (
-              <div className="pt-2 flex gap-2">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-5 py-2.5 bg-[#2F8CFF] hover:bg-[#1E7BE6] text-white text-xs font-medium rounded-full transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{saving ? "Saving..." : "Save Changes"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push("/dashboard")}
-                  className="px-5 py-2 text-xs font-medium text-zinc-600 hover:text-zinc-900 bg-white hover:bg-slate-50 transition-all rounded-full cursor-pointer border border-zinc-200"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-          </form>
-
-          {/* Right Sidebar — same structure as Create Note */}
+          {/* Right Sidebar — Sharing & Security Settings */}
           <aside className="lg:col-span-4 space-y-6">
             <div className="border-b border-zinc-100 pb-4">
               <h2 className="text-sm font-medium text-zinc-800 tracking-tight">
@@ -350,6 +318,7 @@ export default function NoteDetailPage({
                     /share/{note?.share?.token}
                   </span>
                   <button
+                    type="button"
                     onClick={copyShareUrl}
                     className="p-1 text-[#2F8CFF] hover:bg-blue-50 rounded-lg transition-colors shrink-0"
                     title="Copy Share Link"
@@ -363,6 +332,7 @@ export default function NoteDetailPage({
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setShowRevokeModal(true)}
                   className="w-full py-2 px-3 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-full transition-colors border border-rose-200 cursor-pointer"
                 >
@@ -373,7 +343,7 @@ export default function NoteDetailPage({
 
             {!hasActiveShare && !lockReason && !note?.share && (
               <p className="text-xs text-zinc-500 bg-zinc-50 border border-zinc-200 rounded-xl p-3">
-                No share link yet. Configure options below to generate one.
+                No share link yet. Configure options below and save to generate one.
               </p>
             )}
 
@@ -423,7 +393,11 @@ export default function NoteDetailPage({
                     type="password"
                     value={sharePassword}
                     onChange={(e) => setSharePassword(e.target.value)}
-                    placeholder="Set access password"
+                    placeholder={
+                      note?.share?.isPasswordProtected
+                        ? "Leave blank to keep current password"
+                        : "Set access password"
+                    }
                     className="w-full px-3.5 py-2 bg-white border border-zinc-200 rounded-xl text-xs outline-none transition-all focus:border-[#2F8CFF] focus:ring-1 focus:ring-[#2F8CFF]"
                   />
                 )}
@@ -444,24 +418,28 @@ export default function NoteDetailPage({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-zinc-100 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={handleGenerateShare}
-                className="w-full py-2.5 px-4 bg-[#2F8CFF] hover:bg-[#1E7BE6] text-white text-xs font-medium rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>
-                  {isLocked
-                    ? "Reopen Link"
-                    : hasActiveShare
-                    ? "Update Share Link"
-                    : "Generate Share Link"}
-                </span>
-              </button>
-            </div>
+            {/* Action Buttons (Same Row) */}
+            {!isLocked && (
+              <div className="pt-4 border-t border-zinc-100 flex items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="flex-1 py-2.5 px-4 bg-[#2F8CFF] hover:bg-[#1E7BE6] text-white text-xs font-medium rounded-full transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{saving ? "Saving..." : "Save Changes"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push("/dashboard")}
+                  className="py-2.5 px-5 text-xs font-medium text-zinc-700 hover:text-zinc-900 bg-white hover:bg-slate-50 border border-zinc-200 rounded-full transition-all cursor-pointer text-center shadow-2xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </aside>
-        </div>
+        </form>
       </main>
 
       {showRevokeModal && (

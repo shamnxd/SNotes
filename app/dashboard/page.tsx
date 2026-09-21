@@ -207,6 +207,11 @@ export default function DashboardPage() {
                             Password
                           </span>
                         )}
+                        {note.content && /[#*`_~|\[\]]/.test(note.content) && (
+                          <span className="px-2 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-600 border border-emerald-100">
+                            MD
+                          </span>
+                        )}
                       </div>
 
                       <span className="text-[11px] text-zinc-400">

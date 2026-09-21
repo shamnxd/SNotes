@@ -46,24 +46,30 @@ export async function POST(
       );
     }
 
+    let existingShare = await Share.findOne({ noteId: note._id });
+
     let passwordHash: string | undefined = undefined;
     if (isPasswordProtected) {
-      if (!password || password.trim().length === 0) {
+      if (password && password.trim().length > 0) {
+        // User entered a new password -> hash it
+        passwordHash = await bcrypt.hash(password, 10);
+      } else if (existingShare && existingShare.isPasswordProtected && existingShare.passwordHash) {
+        // User left password blank -> keep existing password hash
+        passwordHash = existingShare.passwordHash;
+      } else {
+        // No existing password hash and none provided -> error
         return buildResponse(
           errorResult(MESSAGES.SHARE.PASSWORD_REQUIRED_ERR),
           HTTP_STATUS.BAD_REQUEST
         );
       }
-      passwordHash = await bcrypt.hash(password, 10);
     }
-
-    let existingShare = await Share.findOne({ noteId: note._id });
 
     if (existingShare) {
       existingShare.isPasswordProtected = isPasswordProtected;
-      if (passwordHash) {
+      if (isPasswordProtected) {
         existingShare.passwordHash = passwordHash;
-      } else if (!isPasswordProtected) {
+      } else {
         existingShare.passwordHash = undefined;
       }
       existingShare.isOneTime = isOneTime;

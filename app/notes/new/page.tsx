@@ -9,6 +9,7 @@ import {
   Save,
   AlertCircle,
 } from "lucide-react";
+import MarkdownEditor from "@/components/MarkdownEditor";
 
 export default function NewNotePage() {
   const router = useRouter();
@@ -178,21 +179,16 @@ export default function NewNotePage() {
 
             <div>
               <label className="block text-xs font-medium text-zinc-600 uppercase tracking-wider mb-2">
-                Encrypted Content
+                Secret Note Content (Markdown Supported)
               </label>
-              <textarea
-                rows={14}
+              <MarkdownEditor
                 value={content}
-                onChange={(e) => {
-                  setContent(e.target.value);
-                  if (fieldErrors.content) setFieldErrors((prev) => ({ ...prev, content: undefined }));
+                onChange={(val) => {
+                  setContent(val);
+                  if (fieldErrors.content)
+                    setFieldErrors((prev) => ({ ...prev, content: undefined }));
                 }}
-                placeholder="Type or paste your sensitive note, secret text, or code snippet here..."
-                className={`w-full p-4 bg-slate-50/50 border rounded-2xl text-xs font-mono text-zinc-800 placeholder-zinc-400 outline-none transition-all leading-relaxed ${
-                  fieldErrors.content
-                    ? "border-rose-300 focus:border-rose-500 ring-1 ring-rose-500/20"
-                    : "border-zinc-200 focus:border-[#2F8CFF] focus:bg-white focus:ring-1 focus:ring-[#2F8CFF]"
-                }`}
+                placeholder="Type or paste your markdown note, sensitive credentials, checklist, or documentation here..."
               />
               {fieldErrors.content && (
                 <p className="text-xs text-rose-500 font-medium mt-1.5">{fieldErrors.content}</p>
@@ -315,21 +311,21 @@ export default function NewNotePage() {
               </div>
             )}
 
-            {/* Action Buttons */}
-            <div className="pt-4 border-t border-zinc-100 flex flex-col gap-2">
+            {/* Action Buttons (Same Row) */}
+            <div className="pt-4 border-t border-zinc-100 flex items-center gap-2.5">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 bg-[#2F8CFF] hover:bg-[#1E7BE6] text-white text-xs font-medium rounded-full transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="flex-1 py-2.5 px-4 bg-[#2F8CFF] hover:bg-[#1E7BE6] text-white text-xs font-medium rounded-full transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{loading ? "Saving Note..." : "Save & Share Note"}</span>
+                <span>{loading ? "Saving..." : "Save & Share"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => router.back()}
-                className="w-full py-2 px-4 text-xs font-medium text-zinc-600 hover:text-zinc-900 bg-white hover:bg-slate-50 transition-all text-center cursor-pointer"
+                className="py-2.5 px-5 text-xs font-medium text-zinc-700 hover:text-zinc-900 bg-white hover:bg-slate-50 border border-zinc-200 rounded-full transition-all text-center cursor-pointer shadow-2xs"
               >
                 Cancel
               </button>
