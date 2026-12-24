@@ -9,6 +9,8 @@ import {
   Copy,
   Check,
   Download,
+  Eye,
+  Code2,
 } from "lucide-react";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { SHARE_STATUS, ShareStatusType } from "@/lib/constants/statusCodes";
@@ -32,6 +34,7 @@ export default function ShareAccessPage({
 
   const [password, setPassword] = useState("");
   const [unlocking, setUnlocking] = useState(false);
+  const [viewMode, setViewMode] = useState<"rendered" | "raw">("rendered");
   const [copied, setCopied] = useState(false);
 
   const copyContent = () => {
@@ -206,7 +209,7 @@ export default function ShareAccessPage({
         )}
 
         {status === SHARE_STATUS.SUCCESS && note && (
-          <div className="w-full max-w-4xl self-start pt-4">
+          <div className="w-full max-w-4xl mx-auto self-start pt-4">
             <div className="mb-6 pb-6 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h1 className="text-2xl md:text-3xl font-medium text-zinc-800 tracking-tight">
@@ -220,7 +223,34 @@ export default function ShareAccessPage({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-zinc-200">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("rendered")}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      viewMode === "rendered"
+                        ? "bg-white text-[#2F8CFF] shadow-2xs font-semibold"
+                        : "text-zinc-600 hover:text-zinc-900"
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Rendered</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("raw")}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      viewMode === "raw"
+                        ? "bg-white text-zinc-900 shadow-2xs font-semibold"
+                        : "text-zinc-600 hover:text-zinc-900"
+                    }`}
+                  >
+                    <Code2 className="w-3.5 h-3.5" />
+                    <span>Raw</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={copyContent}
@@ -252,10 +282,16 @@ export default function ShareAccessPage({
               </div>
             </div>
 
-            {/* Rendered Markdown Document */}
-            <div className="w-full bg-white border border-zinc-200/90 rounded-2xl p-6 md:p-8 shadow-xs">
-              <MarkdownRenderer content={note.content} />
-            </div>
+            {/* Rendered Markdown Document or Raw Text */}
+            {viewMode === "rendered" ? (
+              <div className="w-full bg-white border border-zinc-200/90 rounded-2xl p-6 md:p-8 shadow-xs overflow-x-auto">
+                <MarkdownRenderer content={note.content} />
+              </div>
+            ) : (
+              <div className="w-full bg-slate-50/50 border border-zinc-200 rounded-2xl p-6 font-mono text-xs md:text-sm text-zinc-800 whitespace-pre-wrap leading-relaxed overflow-x-auto">
+                {note.content}
+              </div>
+            )}
           </div>
         )}
       </main>
