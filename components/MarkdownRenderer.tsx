@@ -78,7 +78,7 @@ function wrapUnfencedMermaidBlocks(segment: string): string {
       }
 
       if (bodyLineCount > 0) {
-        out.push("```mermaid", ...blockLines, "```");
+        out.push("", "```mermaid", ...blockLines, "```", "");
         i = j;
         continue;
       }
@@ -114,8 +114,14 @@ function preprocessMarkdown(raw: string): string {
           () =>
             "\n> **Diagram could not be rendered:** ChatGPT copied this diagram as flattened SVG CSS (`#chatgpt-mermaid-...`) instead of Mermaid code. In ChatGPT, switch the diagram to **Code** (or ask ChatGPT to output the diagram inside a ```` ```mermaid ```` code block) and paste that code here.\n"
         )
-        .replace(/\\\[([\s\S]*?)\\\]/g, (_match, expr) => `$$\n${expr.trim()}\n$$`)
-        .replace(/\\\(([\s\S]*?)\\\)/g, (_match, expr) => `$${expr}$`);
+        .replace(
+          /\\{1,2}\[([\s\S]*?)\\{1,2}\]/g,
+          (_match, expr) => `\n$$\n${expr.trim()}\n$$\n`
+        )
+        .replace(
+          /\\{1,2}\(([\s\S]*?)\\{1,2}\)/g,
+          (_match, expr) => `$${expr.trim()}$`
+        );
       return wrapUnfencedMermaidBlocks(withCallout);
     })
     .join("");
@@ -183,11 +189,11 @@ export default function MarkdownRenderer({
 
   return (
     <div
-      className={`markdown-body max-w-none text-slate-800 leading-relaxed break-words ${className}`}
+      className={`markdown-body max-w-none text-slate-800 leading-relaxed break-words [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1 ${className}`}
     >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         urlTransform={safeUrlTransform}
         components={{
           h1: ({ ...props }) => (
