@@ -17,22 +17,98 @@ interface MarkdownRendererProps {
 const MERMAID_HEADER_RE =
   /^(?:sequenceDiagram|flowchart(?:\s+(?:TD|TB|BT|RL|LR))?|graph\s+(?:TD|TB|BT|RL|LR)|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie(?:\s+showData)?|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|xychart-beta|sankey-beta|block-beta|kanban|architecture-beta|packet-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment)(?:\s|$)/;
 
+const UNFENCED_MERMAID_START_RE =
+  /^(?:sequenceDiagram|flowchart\s+(?:TD|TB|BT|RL|LR)|graph\s+(?:TD|TB|BT|RL|LR)|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie(?:\s+showData)?(?:\s+title\s+.+)?|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|xychart-beta|sankey-beta|block-beta|kanban|architecture-beta|packet-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment)\s*$/;
+
+const MARKDOWN_BOUNDARY_RE =
+  /^(?:#{1,6}\s|>\s|```|~~~|[-*+]\s|\d+\.\s|\|)/;
+
+const MERMAID_BODY_LINE_RE =
+  /(?:-->|->|->>|-->>|-x|--x|-\)|--\)|==>|\.-+->|<-+>|---|\|\|--|\}o--|o\|--|\|\.\.)|^(?:participant|actor|activate|deactivate|note\s+(?:left|right|over)|loop\b|alt\b|else\b|opt\b|par\b|and\b|critical\b|option\b|break\b|rect\b|end\b|autonumber\b|subgraph\b|direction\b|classDef\b|class\b|style\b|linkStyle\b|click\b|state\b|title\b|dateFormat\b|axisFormat\b|section\b|x-axis\b|y-axis\b|bar\b|line\b|accTitle:|accDescr:|%%|\}$|\{$)|^"[^"]+"\s*:\s*\d|^[A-Za-z0-9_-]+\s*(?:\[|\(|\{)/i;
+
+function isMermaidContinuationLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (MARKDOWN_BOUNDARY_RE.test(trimmed)) return false;
+  if (/^\s+\S/.test(line)) return true;
+  return MERMAID_BODY_LINE_RE.test(trimmed);
+}
+
+/**
+ * Detects raw unfenced Mermaid diagrams (e.g. copied directly from ChatGPT's diagram Copy button)
+ * and wraps them in ```mermaid ... ``` fences so ReactMarkdown renders them as MermaidDiagram.
+ */
+function wrapUnfencedMermaidBlocks(segment: string): string {
+  const lines = segment.split("\n");
+  const out: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+
+    if (UNFENCED_MERMAID_START_RE.test(trimmed)) {
+      const blockLines: string[] = [lines[i].trimStart()];
+      let bodyLineCount = 0;
+      let j = i + 1;
+
+      while (j < lines.length) {
+        const candidate = lines[j];
+        if (candidate.trim() === "") {
+          let k = j + 1;
+          while (k < lines.length && lines[k].trim() === "") {
+            k++;
+          }
+          if (k < lines.length && isMermaidContinuationLine(lines[k])) {
+            while (j < k) {
+              blockLines.push("");
+              j++;
+            }
+            continue;
+          }
+          break;
+        }
+
+        if (isMermaidContinuationLine(candidate)) {
+          blockLines.push(candidate);
+          bodyLineCount++;
+          j++;
+        } else {
+          break;
+        }
+      }
+
+      if (bodyLineCount > 0) {
+        out.push("```mermaid", ...blockLines, "```");
+        i = j;
+        continue;
+      }
+    }
+
+    out.push(lines[i]);
+    i++;
+  }
+
+  return out.join("\n");
+}
+
 const CHATGPT_MERMAID_DUMP_RE =
   /^.*#chatgpt-mermaid-(?:\\_|[a-zA-Z0-9_-])+\{font-family:.*$/gm;
 
 /**
  * Converts \[ ... \] and \( ... \) math delimiters (commonly emitted by AI tools)
  * into $$ ... $$ and $ ... $ outside of fenced code blocks and inline code spans,
+ * wraps unfenced Mermaid diagrams in ```mermaid fences,
  * and replaces flattened ChatGPT SVG CSS dumps with a helpful callout.
  */
 function preprocessMarkdown(raw: string): string {
-  const segments = raw.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g);
+  const normalized = raw.replace(/\r\n/g, "\n");
+  const segments = normalized.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g);
   return segments
     .map((segment, index) => {
       if (index % 2 === 1) {
         return segment;
       }
-      return segment
+      const withCallout = segment
         .replace(
           CHATGPT_MERMAID_DUMP_RE,
           () =>
@@ -40,6 +116,7 @@ function preprocessMarkdown(raw: string): string {
         )
         .replace(/\\\[([\s\S]*?)\\\]/g, (_match, expr) => `$$\n${expr.trim()}\n$$`)
         .replace(/\\\(([\s\S]*?)\\\)/g, (_match, expr) => `$${expr}$`);
+      return wrapUnfencedMermaidBlocks(withCallout);
     })
     .join("");
 }
