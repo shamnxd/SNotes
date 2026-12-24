@@ -23,6 +23,7 @@ import {
   UploadCloud,
   GitBranch,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 
@@ -162,6 +163,9 @@ export default function MarkdownEditor({
 
   const wordCount = value.trim() ? value.trim().split(/\s+/).length : 0;
   const charCount = value.length;
+  const hasFlattenedChatGptMermaid = /#chatgpt-mermaid-(?:\\_|[a-zA-Z0-9_-])+\{/.test(
+    value
+  );
 
   return (
     <div className="w-full border border-zinc-200 rounded-2xl bg-white shadow-2xs overflow-hidden focus-within:border-[#2F8CFF] focus-within:ring-1 focus-within:ring-[#2F8CFF] transition-all">
@@ -385,6 +389,19 @@ export default function MarkdownEditor({
       </div>
 
       {/* Editor / Preview Content Area */}
+      {hasFlattenedChatGptMermaid && (
+        <div className="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-start gap-2 text-xs text-amber-800">
+          <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <span className="font-semibold">Flattened ChatGPT diagram detected:</span>{" "}
+            ChatGPT&apos;s Copy button exported rendered SVG CSS (
+            <code className="font-mono text-[11px]">#chatgpt-mermaid-...</code>) instead of Mermaid source.
+            To render the chart, click <span className="font-medium">Code</span> on the diagram in ChatGPT (or ask ChatGPT for a{" "}
+            <code className="font-mono text-[11px]">```mermaid</code> code block) and replace that block.
+          </p>
+        </div>
+      )}
+
       {!readOnly && showImagePopover && (
         <div className="px-3 py-2.5 bg-blue-50/50 border-b border-zinc-200 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           <input

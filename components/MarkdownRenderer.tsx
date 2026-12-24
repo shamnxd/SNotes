@@ -17,9 +17,13 @@ interface MarkdownRendererProps {
 const MERMAID_HEADER_RE =
   /^(?:sequenceDiagram|flowchart(?:\s+(?:TD|TB|BT|RL|LR))?|graph\s+(?:TD|TB|BT|RL|LR)|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie(?:\s+showData)?|journey|gitGraph|mindmap|timeline|quadrantChart|requirementDiagram|xychart-beta|sankey-beta|block-beta|kanban|architecture-beta|packet-beta|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment)(?:\s|$)/;
 
+const CHATGPT_MERMAID_DUMP_RE =
+  /^.*#chatgpt-mermaid-(?:\\_|[a-zA-Z0-9_-])+\{font-family:.*$/gm;
+
 /**
  * Converts \[ ... \] and \( ... \) math delimiters (commonly emitted by AI tools)
- * into $$ ... $$ and $ ... $ outside of fenced code blocks and inline code spans.
+ * into $$ ... $$ and $ ... $ outside of fenced code blocks and inline code spans,
+ * and replaces flattened ChatGPT SVG CSS dumps with a helpful callout.
  */
 function preprocessMarkdown(raw: string): string {
   const segments = raw.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g);
@@ -29,6 +33,11 @@ function preprocessMarkdown(raw: string): string {
         return segment;
       }
       return segment
+        .replace(
+          CHATGPT_MERMAID_DUMP_RE,
+          () =>
+            "\n> **Diagram could not be rendered:** ChatGPT copied this diagram as flattened SVG CSS (`#chatgpt-mermaid-...`) instead of Mermaid code. In ChatGPT, switch the diagram to **Code** (or ask ChatGPT to output the diagram inside a ```` ```mermaid ```` code block) and paste that code here.\n"
+        )
         .replace(/\\\[([\s\S]*?)\\\]/g, (_match, expr) => `$$\n${expr.trim()}\n$$`)
         .replace(/\\\(([\s\S]*?)\\\)/g, (_match, expr) => `$${expr}$`);
     })
